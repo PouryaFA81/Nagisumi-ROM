@@ -1,0 +1,12 @@
+# Build output
+out/
+rust/target/
+*.img
+*.zip
+
+# Prebuilt APKs are fetched, hash-verified, and never committed
+vendor/nagisumi/prebuilt/*.apk
+
+# Local state
+*.tmp
+.DS_Store
