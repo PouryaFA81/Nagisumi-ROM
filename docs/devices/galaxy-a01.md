@@ -30,24 +30,64 @@ bring-up record: facts, procedure, risks, and the way back.
   this hardware class: call-audio routing on some builds, offline
   charging, Bluetooth audio routing, small system partition.
 
+## Pourya's unit (identified 2026-12-17)
+
+- Fingerprint: `samsung/a01qxx/a01q:12/SP1A.210812.016/A015FXXS6CWG1:user/release-keys`
+  — **SM-A015F** (international, dual-SIM class), Android 12, One UI
+  Core 4.1, bootloader binary 6, August 2023 security patch.
+- A015FXXS6CWG1 is the **final firmware Samsung released for the
+  SM-A015F** (September 2023; nothing newer exists). The unit is
+  already on "Android 12 latest": no OTA prep is needed, and the
+  community GSI flow's vendor requirement is met as-is. Binary 6 is
+  both the floor and the ceiling — nothing newer exists, nothing
+  older may be flashed.
+- Verdict: the best-case unit for this project — the unlockable
+  international model, already on the final vendor. The only
+  unknowns left are the OEM-unlock toggle / KG state and his CSC.
+
 ## Intake checklist (before anything else)
 
-- [ ] Exact model (Settings → About phone → Model name, e.g. SM-A015F/DS)
-- [ ] Android version + build number (Software information)
-- [ ] Bootloader binary version (from the build number)
-- [ ] "OEM unlocking" visible in Developer options? (look only; do not toggle yet)
+- [x] Exact model: SM-A015F
+- [x] Android version + build: Android 12, A015FXXS6CWG1
+- [x] Bootloader binary: 6
+- [ ] "OEM unlocking" visible in Developer options? (enable Developer options, look only; do not toggle yet)
+- [ ] Download Mode status lines recorded (read-only checks below)
+- [ ] Service provider software version recorded (Settings → About phone → Software information) to pin the CSC
 - [ ] Phone holds nothing needed (unlock wipes it) + microSD card if available
-- [ ] Matching stock firmware package downloaded and verified (restore path)
-- [ ] Safe prep done: official Android 12 OTA installed if offered, phone charged, contents backed up
+- [ ] Stock restore package downloaded and MD5-verified (below)
+- [ ] Safe prep done: phone charged, contents backed up
+
+## Download Mode read-only checks
+
+Enter Download Mode (Vol Up + Vol Down + USB), read the status
+lines, change nothing, exit with Vol Down + Power. Record:
+
+- **OEM LOCK**: `ON(L)` means locked but unlockable; `ON(U)` means
+  the unlock path is available.
+- **KG STATE**: `Prenormal` means KnoxGuard is still in its
+  initial waiting period — unlocking then requires a 7-day wait
+  with a SIM inserted and network connected. `Checking`/`Normal`
+  clears that hurdle.
+- **FRP LOCK**: must be off before unlock (remove Google/Samsung
+  accounts first).
+- **WARRANTY VOID**: `0x0` confirms Knox is still untripped.
+- **CURRENT BINARY**: should read Samsung Official on untouched stock.
 
 ## Rule: update to Android 12 first
 
 On Android 10 the OEM-unlock path may not appear; unlocking became
-available with Android 11 (bootloader binary 4+). The device is
-updated to the latest stock Android 12 before any unlock attempt,
+available with Android 11 (bootloader binary 4+). Any A01 is
+updated to the latest stock Android 12 before an unlock attempt,
 and the stock package for that exact build is the restore target.
+Pourya's unit already satisfies this rule (final firmware, above).
 
 ## Bootloader unlock (owner decision, irreversible costs)
+
+**Timing rule: the unlock happens only as step 1 of the
+first-flash session** — after backup, after the MD5-verified
+restore package is in hand, and only once a Nagisumi image exists
+to flash. Unlocking earlier buys nothing; Knox trips the moment
+it happens.
 
 1. Remove Google and Samsung accounts (factory-reset protection).
 2. Enable Developer options; turn on the OEM unlocking toggle.
@@ -83,9 +123,21 @@ not flashed.
 
 ## Stock restore (Odin)
 
-1. Download the stock firmware for the exact model/region at the
-   same-or-newer bootloader binary (anti-rollback forbids
-   downgrading the binary). Verify its hashes before first flash.
+Restore package identity for Pourya's unit: full Odin firmware
+**A015FXXS6CWG1** (~3.4 GB). AP/BL/CP are identical across
+regions; the CSC file depends on his CSC (multi-CSC families OLM
+and OJM both carry this build). SamFW package MD5s:
+
+- OLM: `a3f442cdc8f9530623f61eeead938fc1`
+- OJM: `786ac4d52f9ac2e6b7441030ee7720ca`
+
+Download the exact-CSC package and verify the MD5 before first
+flash. Binary 6 is the floor and the ceiling (anti-rollback
+forbids downgrading; nothing newer exists).
+
+1. Download the stock firmware for the exact model/region/CSC at
+   the same-or-newer bootloader binary. Verify its hashes before
+   first flash.
 2. Enter Download Mode (Vol Up + Vol Down + USB).
 3. In Odin, load BL / AP / CP / CSC from the stock package and
    start. Download Mode survives system bricks, which is what
