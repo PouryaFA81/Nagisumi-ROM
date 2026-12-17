@@ -51,11 +51,16 @@ for apk in NagisumiHome.apk Kakehashi.apk Termux.apk; do
 done
 
 TARGET="nagisumi_gsi_${ARCH}-${VARIANT}"
-echo "building $TARGET ..."
+# Low-RAM builders cap parallelism so link/R8 spikes land in swap
+# instead of the OOM killer. builder-setup.sh prints a value.
+JOBS_ARG=""
+if [ -n "${NAGISUMI_JOBS:-}" ]; then JOBS_ARG="-j${NAGISUMI_JOBS}"; fi
+echo "building $TARGET ${JOBS_ARG}..."
 # shellcheck disable=SC1091
 source build/envsetup.sh
 lunch "$TARGET"
-m systemimage
+# shellcheck disable=SC2086
+m systemimage $JOBS_ARG
 
 case "$ARCH" in
     a64) OUT_DIR="out/target/product/generic_arm" ;;

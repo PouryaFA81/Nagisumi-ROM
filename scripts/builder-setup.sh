@@ -62,12 +62,33 @@ echo "== ccache =="
 ccache --max-size=100G >/dev/null
 echo "ccache max size set to 100G; build with USE_CCACHE=1 (build-gsi.sh inherits the env)"
 
-echo "== swap hint =="
-if [ "$RAM_GB" -lt 64 ]; then
-    echo "RAM under 64 GiB: add swap before building, e.g."
-    echo "  sudo fallocate -l 64G /swapfile && sudo chmod 600 /swapfile"
-    echo "  sudo mkswap /swapfile && sudo swapon /swapfile"
+echo "== swap (low-RAM builders) =="
+# AOSP's hungry steps are parallel javac/R8 and native links. Under
+# 64 GiB RAM the build still completes if swap absorbs the spikes and
+# parallelism is capped; without swap the OOM killer stops link jobs
+# (ninja resumes, but each restart wastes the long tail).
+SWAP_GB="$(awk '/SwapTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
+if [ "$RAM_GB" -lt 64 ] && [ "$SWAP_GB" -lt 32 ]; then
+    SWAP_WANT=48
+    if [ "$FREE_GB" -lt 520 ]; then SWAP_WANT=32; fi
+    echo "RAM ${RAM_GB} GiB with ${SWAP_GB} GiB swap: creating a ${SWAP_WANT} GiB swapfile"
+    if [ ! -f /swapfile-nagisumi ]; then
+        $SUDO fallocate -l "${SWAP_WANT}G" /swapfile-nagisumi
+        $SUDO chmod 600 /swapfile-nagisumi
+        $SUDO mkswap /swapfile-nagisumi >/dev/null
+    fi
+    $SUDO swapon /swapfile-nagisumi 2>/dev/null || echo "note: swapfile already active or swapon refused; check 'swapon --show'"
+    echo "persist it across reboots with:"
+    echo "  echo '/swapfile-nagisumi none swap sw 0 0' | sudo tee -a /etc/fstab"
 fi
+
+echo "== recommended parallelism =="
+# Roughly 4 GiB of RAM+swap headroom per parallel job, capped by cores.
+JOBS_REC=$(( (RAM_GB + SWAP_GB) / 4 ))
+CORES="$(nproc)"
+[ "$JOBS_REC" -gt "$CORES" ] && JOBS_REC="$CORES"
+[ "$JOBS_REC" -lt 2 ] && JOBS_REC=2
+echo "export NAGISUMI_JOBS=$JOBS_REC   # build-gsi.sh honours this"
 
 echo "builder setup done. Next:"
 echo "  git clone <Nagisumi-ROM> && cd <tree-root>"
