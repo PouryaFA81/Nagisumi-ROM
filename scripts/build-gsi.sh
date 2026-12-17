@@ -38,12 +38,26 @@ command -v repo >/dev/null 2>&1 || fail "the Android 'repo' tool is not installe
 
 FREE_GB="$(df -BG --output=avail . | tail -1 | tr -dc '0-9')"
 RAM_GB="$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
-echo "preflight: ${FREE_GB} GiB free disk, ${RAM_GB} GiB RAM, $(nproc) cores"
+SWAP_GB="$(awk '/SwapTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
+echo "preflight: ${FREE_GB} GiB free disk, ${RAM_GB} GiB RAM, ${SWAP_GB} GiB swap, $(nproc) cores"
 [ "$FREE_GB" -ge 400 ] || fail "need at least 400 GiB free disk (have ${FREE_GB} GiB)"
-if [ "$RAM_GB" -lt 32 ]; then
-    fail "need 32 GiB RAM minimum, 64 GiB preferred (have ${RAM_GB} GiB)"
+# Low-RAM mode: 16-31 GiB RAM completes when swap absorbs link/R8
+# spikes and parallelism is capped (see jobs default below). This is
+# the homelab profile (24 GiB RAM + 48 GiB NVMe swapfile).
+if [ "$RAM_GB" -lt 16 ]; then
+    fail "need 16 GiB RAM minimum even with swap (have ${RAM_GB} GiB)"
+elif [ "$RAM_GB" -lt 32 ] && [ "$SWAP_GB" -lt 32 ]; then
+    fail "low-RAM build needs at least 32 GiB swap (have ${SWAP_GB} GiB); run scripts/builder-setup.sh first"
 elif [ "$RAM_GB" -lt 64 ]; then
-    echo "warning: ${RAM_GB} GiB RAM is below the 64 GiB preferred; link steps may swap or fail" >&2
+    echo "warning: low-RAM mode (${RAM_GB} GiB RAM + ${SWAP_GB} GiB swap); expect a slower first build" >&2
+fi
+
+# The a64/A01 target is Android 13 (SDK 33) on a VNDK 31 vendor.
+# Building it from a modern branch produces the wrong framework for
+# the device, so refuse early instead of after hours of compile.
+if [ "$ARCH" = "a64" ]; then
+    SDK_VER="$(sed -n 's/^PLATFORM_SDK_VERSION := \([0-9]*\).*/\1/p' build/core/version_defaults.mk | head -1)"
+    [ "$SDK_VER" = "33" ] || fail "a64 needs an Android 13 (SDK 33) TrebleDroid tree; this tree reports SDK ${SDK_VER:-unknown}. Re-sync with: scripts/sync.sh --treble"
 fi
 
 for apk in NagisumiHome.apk Kakehashi.apk Termux.apk; do
@@ -54,7 +68,15 @@ TARGET="nagisumi_gsi_${ARCH}-${VARIANT}"
 # Low-RAM builders cap parallelism so link/R8 spikes land in swap
 # instead of the OOM killer. builder-setup.sh prints a value.
 JOBS_ARG=""
-if [ -n "${NAGISUMI_JOBS:-}" ]; then JOBS_ARG="-j${NAGISUMI_JOBS}"; fi
+if [ -n "${NAGISUMI_JOBS:-}" ]; then
+    JOBS_ARG="-j${NAGISUMI_JOBS}"
+elif [ "$RAM_GB" -lt 64 ]; then
+    JOBS_REC=$((RAM_GB / 4))
+    [ "$JOBS_REC" -gt "$(nproc)" ] && JOBS_REC="$(nproc)"
+    [ "$JOBS_REC" -lt 2 ] && JOBS_REC=2
+    JOBS_ARG="-j${JOBS_REC}"
+    echo "low-RAM: defaulting to ${JOBS_ARG} (override with NAGISUMI_JOBS)"
+fi
 # Shared machines (a homelab hosting services) also cap the build's
 # memory with a systemd scope so the build swaps inside its own
 # budget instead of evicting services' page cache. Example:

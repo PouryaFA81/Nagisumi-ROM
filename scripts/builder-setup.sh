@@ -31,7 +31,8 @@ echo "disk free here: ${FREE_GB} GiB (need 400+, 500+ with ccache)"
 echo "RAM: ${RAM_GB} GiB (need 64 preferred, 32 floor with swap)"
 echo "cores: $(nproc)"
 [ "$FREE_GB" -ge 400 ] || echo "warning: under 400 GiB free; build-gsi.sh preflight will refuse" >&2
-[ "$RAM_GB" -ge 32 ] || echo "warning: under 32 GiB RAM; AOSP link steps will likely fail" >&2
+[ "$RAM_GB" -ge 16 ] || echo "warning: under 16 GiB RAM; even swap-backed builds are unlikely to finish" >&2
+[ "$RAM_GB" -ge 32 ] || echo "note: under 32 GiB RAM uses low-RAM mode (swapfile + capped jobs below)" >&2
 
 echo "== apt dependencies =="
 $SUDO apt-get update
@@ -59,8 +60,10 @@ git config --global user.email >/dev/null 2>&1 || git config --global user.email
 git config --global color.ui false
 
 echo "== ccache =="
-ccache --max-size=100G >/dev/null
-echo "ccache max size set to 100G; build with USE_CCACHE=1 (build-gsi.sh inherits the env)"
+CCACHE_GB=100
+[ "$FREE_GB" -lt 600 ] && CCACHE_GB=50
+ccache --max-size="${CCACHE_GB}G" >/dev/null
+echo "ccache max size set to ${CCACHE_GB}G; build with USE_CCACHE=1 (build-gsi.sh inherits the env)"
 
 echo "== swap (low-RAM builders) =="
 # AOSP's hungry steps are parallel javac/R8 and native links. Under
@@ -70,7 +73,7 @@ echo "== swap (low-RAM builders) =="
 SWAP_GB="$(awk '/SwapTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
 if [ "$RAM_GB" -lt 64 ] && [ "$SWAP_GB" -lt 32 ]; then
     SWAP_WANT=48
-    if [ "$FREE_GB" -lt 520 ]; then SWAP_WANT=32; fi
+    if [ "$FREE_GB" -lt 470 ]; then SWAP_WANT=32; fi
     echo "RAM ${RAM_GB} GiB with ${SWAP_GB} GiB swap: creating a ${SWAP_WANT} GiB swapfile"
     if [ ! -f /swapfile-nagisumi ]; then
         $SUDO fallocate -l "${SWAP_WANT}G" /swapfile-nagisumi
@@ -84,15 +87,19 @@ fi
 
 echo "== recommended parallelism =="
 # Roughly 4 GiB of RAM+swap headroom per parallel job, capped by cores.
-JOBS_REC=$(( (RAM_GB + SWAP_GB) / 4 ))
+# Cap by RAM, not RAM+swap: swap absorbs spikes, it does not make
+# 12 parallel links fit in 24 GiB. 24 GiB RAM -> 6 jobs.
+if [ "$RAM_GB" -lt 64 ]; then JOBS_REC=$((RAM_GB / 4)); else JOBS_REC="$(nproc)"; fi
 CORES="$(nproc)"
 [ "$JOBS_REC" -gt "$CORES" ] && JOBS_REC="$CORES"
 [ "$JOBS_REC" -lt 2 ] && JOBS_REC=2
 echo "export NAGISUMI_JOBS=$JOBS_REC   # build-gsi.sh honours this"
+echo "shared machine (services running)? cap it instead, e.g.:"
+echo "  export NAGISUMI_MEM_MAX=13G NAGISUMI_JOBS=4   # leaves services their RAM"
 
 echo "builder setup done. Next:"
 echo "  git clone <Nagisumi-ROM> && cd <tree-root>"
-echo "  scripts/sync.sh            # ~250 GiB first sync"
+echo "  scripts/sync.sh --treble   # TrebleDroid Android 13 tree for A01 + emulator (~250 GiB first sync)"
 echo "  scripts/fetch-prebuilts.py # pinned, hash-verified APKs"
 echo "  scripts/build-gsi.sh --arch x86_64   # emulator first"
 echo "  scripts/build-gsi.sh --arch a64      # A01 target (TrebleDroid patchset)"
