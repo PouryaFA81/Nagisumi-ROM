@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "nagisumi": {
+    "repo": "HomeLabGate/Nagisumi",
+    "tag": "v0.1.3",
+    "catalog_sha256": "2a1ac3046b5fec1f4fdd2f27f95dd8fad916c6445fe6b126e5668f9b30cb1e62",
+    "home_assets": {
+      "arm64-v8a": {
+        "file": "nagisumi-home-0.1.3-arm64-v8a-release.apk",
+        "sha256": "6139e89946a4a1ae11994da11c06ee0e8a4b1f17f20093425b272f63dfc39c71"
+      },
+      "armeabi-v7a": {
+        "file": "nagisumi-home-0.1.3-armeabi-v7a-release.apk",
+        "sha256": "26b5a78fac15c6d452ca1d66b58c0774d5ed73aa1041eb437a6e3d98d5a46cb7"
+      },
+      "universal": {
+        "file": "nagisumi-home-0.1.3-universal-release.apk",
+        "sha256": "7f8fc22b4f7d8917570feb401670f9803856638d642c259226def56ee11c2ddd"
+      }
+    }
+  },
+  "termux": {
+    "repo": "termux/termux-app",
+    "tag": "v0.118.3",
+    "assets": {
+      "arm64-v8a": {
+        "file": "termux-app_v0.118.3+github-debug_arm64-v8a.apk",
+        "sha256": "72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e"
+      },
+      "armeabi-v7a": {
+        "file": "termux-app_v0.118.3+github-debug_armeabi-v7a.apk",
+        "sha256": "89416397b70f9ff67a0044e8abe6ef82487cd48fcf543e2d23e02688cc541cf0"
+      },
+      "x86_64": {
+        "file": "termux-app_v0.118.3+github-debug_x86_64.apk",
+        "sha256": "3550e61f4d9eb49b712fd1bd9519dc37085a4d8eb597c57a340f0a64859b7144"
+      },
+      "universal": {
+        "file": "termux-app_v0.118.3+github-debug_universal.apk",
+        "sha256": "7600078440c3c34ef050bc009b00fc3215cb87ec4a449e01a696f74cf4249db2"
+      }
+    }
+  },
+  "kakehashi": {
+    "repo": "HomeLabGate/kakehashi",
+    "release": null,
+    "note": "No release APK existed when this pin was written (checked 2026-12-17). Build from source; see scripts/fetch-prebuilts.py output."
+  }
+}

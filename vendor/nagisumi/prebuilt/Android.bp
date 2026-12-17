@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Prebuilt Nagisumi APKs for the system image.
+//
+// The APK files are NOT committed. Run scripts/fetch-prebuilts.py
+// to download them next to this file; every file is verified
+// against its pinned SHA-256 before it is accepted. presigned
+// keeps each app's release signing key, so system copies update
+// like store installs.
+
+android_app_import {
+    name: "NagisumiHome",
+    apk: "NagisumiHome.apk",
+    presigned: true,
+    // Priv-app: default HOME, double-tap lock, silent suite
+    // installs. Every signature|privileged permission it
+    // requests must be in ../permissions/.
+    privileged: true,
+    overrides: ["Launcher3", "Launcher3QuickStep", "Trebuchet"],
+}
+
+android_app_import {
+    name: "NagisumiFeed",
+    apk: "NagisumiFeed.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiFiles",
+    apk: "NagisumiFiles.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiGallery",
+    apk: "NagisumiGallery.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiMusic",
+    apk: "NagisumiMusic.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiNearby",
+    apk: "NagisumiNearby.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiNotes",
+    apk: "NagisumiNotes.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiOffice",
+    apk: "NagisumiOffice.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiPlayer",
+    apk: "NagisumiPlayer.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiIcons",
+    apk: "NagisumiIcons.apk",
+    presigned: true,
+}
+
+android_app_import {
+    name: "NagisumiWallpapers",
+    apk: "NagisumiWallpapers.apk",
+    presigned: true,
+}
+
+// The AI gateway. A regular system app, not a priv-app: provider
+// keys live in its own Keystore storage and need no privileged
+// permissions. See docs/ARCHITECTURE.md (AI boundary).
+android_app_import {
+    name: "Kakehashi",
+    apk: "Kakehashi.apk",
+    presigned: true,
+}
+
+// The terminal engine (Termux, GPL-3.0, reused upstream as a
+// prebuilt). A regular system app: a shell gets no privileged
+// permissions. See docs/TERMINAL-LINUX.md.
+android_app_import {
+    name: "Termux",
+    apk: "Termux.apk",
+    presigned: true,
+}

@@ -1,0 +1,41 @@
+# Nagisumi ROM — declarative system configuration.
+# Edit this file, then run `nagisumi config validate`. nagisumid
+# applies valid changes automatically; invalid ones are refused
+# with a line-numbered error, never half-applied.
+
+[system]
+name = "Nagisumi"
+channel = "stable"
+first_boot_wizard = true
+
+[theme]
+name = "ink"
+accent = "#E8E6DF"
+wallpaper = "stillwater"
+
+[ai]
+enabled = true
+provider = "kakehashi"
+cloud_rewrite = false
+on_device_voice = true
+
+[terminal]
+enabled = true
+font_size = 14
+extra_keys = true
+
+[linux]
+enabled = true
+distro = "arch"
+rootfs = "/data/nagisumi/linux/arch"
+autostart = false
+
+[apps]
+default_home = "app.nagisumi.home"
+default_browser = "app.nagisumi.web"
+default_sms = "app.nagisumi.messages"
+default_dialer = "app.nagisumi.phone"
+
+[ota]
+enabled = true
+check_interval_hours = 24

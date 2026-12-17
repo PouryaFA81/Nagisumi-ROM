@@ -1,0 +1,6 @@
+# Ink — the Nagisumi default theme. True black, warm paper text.
+[theme]
+background = "#000000"
+surface = "#0B0B0C"
+text = "#E8E6DF"
+accent = "#E8E6DF"

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Local manifest: drops this repository into an AOSP tree.
+  scripts/sync.sh copies this file to .repo/local_manifests/.
+
+  The Nagisumi-ROM repository is private at baseline time, so
+  the builder needs git credentials for github.com. When the
+  repo goes public (Phase 6), the same manifest works without
+  credentials.
+-->
+<manifest>
+  <remote name="github" fetch="https://github.com/" />
+  <project name="PouryaFA81/Nagisumi-ROM" path="nagisumi-rom" remote="github" revision="main">
+    <linkfile src="vendor/nagisumi" dest="vendor/nagisumi" />
+    <linkfile src="device/generic/nagisumi" dest="device/generic/nagisumi" />
+    <linkfile src="rust" dest="vendor/nagisumi-rust" />
+  </project>
+</manifest>

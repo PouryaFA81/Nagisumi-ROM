@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Privileged permission allowlist for the Nagisumi launcher
+  (app.nagisumi.home, installed in priv-app by prebuilt/Android.bp).
+
+  On Android 9+ a priv-app requesting a signature|privileged permission
+  that is not listed here stops the device booting, so this list is part
+  of the product definition. Keep it deliberate: one entry per feature,
+  each also declared with <uses-permission> in the launcher manifest
+  before it is relied on. See docs/ROM.md ("What system / priv-app
+  status unlocks").
+-->
+<permissions>
+    <privapp-permissions package="app.nagisumi.home">
+        <!-- Silent install/update of suite apps from the catalog. -->
+        <permission name="android.permission.INSTALL_PACKAGES"/>
+        <!-- Silent removal of suite apps from the catalog. -->
+        <permission name="android.permission.DELETE_PACKAGES"/>
+        <!-- Double-tap to lock via the power manager (Q6), instead of
+             Device Admin or an Accessibility Service. -->
+        <permission name="android.permission.DEVICE_POWER"/>
+    </privapp-permissions>
+</permissions>

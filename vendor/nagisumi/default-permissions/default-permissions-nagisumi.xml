@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Runtime permission grants applied on first boot, so the preinstalled
+  Nagisumi apps work out of the box. fixed="false" keeps every grant
+  revocable by the user in Settings. Only grant what the app would ask
+  for in its own first-run flow; when in doubt, leave it out and let
+  the app ask.
+-->
+<exceptions>
+    <!-- Launcher hosts the voice IME and search dictation. -->
+    <exception package="app.nagisumi.home">
+        <permission name="android.permission.RECORD_AUDIO" fixed="false"/>
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+    <!-- Nearby sharing needs to see and join local networks. -->
+    <exception package="app.nagisumi.nearby">
+        <permission name="android.permission.NEARBY_WIFI_DEVICES" fixed="false"/>
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+    <!-- Music playback notifications / media controls. -->
+    <exception package="app.nagisumi.music">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+    <!-- Player playback notifications / media controls. -->
+    <exception package="app.nagisumi.player">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+    <!-- Kakehashi agent task notifications. -->
+    <exception package="app.nagisumi.kakehashi">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+</exceptions>

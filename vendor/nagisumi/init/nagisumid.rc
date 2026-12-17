@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+service nagisumid /system/bin/nagisumid --config /data/nagisumi/nagisumi.toml --state /data/nagisumi/state.txt --themes /data/nagisumi/themes
+    class main
+    user system
+    group system
+    oneshot
+
+on boot
+    start nagisumid

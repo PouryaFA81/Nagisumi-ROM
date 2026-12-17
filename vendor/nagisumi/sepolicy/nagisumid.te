@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TODO(Phase 4): nagisumid SELinux domain. The daemon currently
+# runs in the system domain via init; before the first device
+# boot it gets its own domain with access limited to
+# /data/nagisumi, the config/theme files, and its state file.
+# This stub records the intent so the policy work is not lost.
+#
+# type nagisumid, domain;
+# type nagisumid_exec, exec_type, file_type, system_file_type;
+# init_daemon_domain(nagisumid)
