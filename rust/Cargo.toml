@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[workspace]
+resolver = "2"
+members = [
+    "crates/nagisumi-config",
+    "crates/nagisumid",
+    "crates/nagisumi-cli",
+    "crates/nagisumi-linux",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.74"
+
+[profile.release]
+opt-level = 2

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "nagisumi-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The unified nagisumi command for Nagisumi ROM"
+
+[[bin]]
+name = "nagisumi"
+path = "src/main.rs"
+
+[dependencies]
+nagisumi-config = { path = "../nagisumi-config" }
+nagisumi-linux = { path = "../nagisumi-linux" }

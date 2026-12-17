@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Soong modules for the Nagisumi Rust core. The crates are
+// std-only, so they build in-tree without new external crates.
+// In the AOSP tree this directory is linked to
+// vendor/nagisumi-rust by manifest/nagisumi.xml.
+//
+// Architectures: Soong builds these for the product's target
+// arch. The arm64 GSI gets aarch64-linux-android binaries; the
+// a64 GSI (32-bit userspace, 64-bit binder — Galaxy A01 class)
+// gets armv7-linux-androideabi binaries from the same sources.
+// No per-arch source changes are needed; the crates use only
+// std and fixed-width types where layout matters.
+
+rust_library {
+    name: "nagisumi_config",
+    crate_name: "nagisumi_config",
+    srcs: ["crates/nagisumi-config/src/lib.rs"],
+    edition: "2021",
+}
+
+rust_library {
+    name: "nagisumi_linux",
+    crate_name: "nagisumi_linux",
+    srcs: ["crates/nagisumi-linux/src/lib.rs"],
+    edition: "2021",
+    rustlibs: ["nagisumi_config"],
+}
+
+rust_binary {
+    name: "nagisumid",
+    crate_name: "nagisumid",
+    srcs: [
+        "crates/nagisumid/src/main.rs",
+        "crates/nagisumid/src/lib.rs",
+    ],
+    edition: "2021",
+    rustlibs: ["nagisumi_config"],
+}
+
+rust_binary {
+    name: "nagisumi",
+    crate_name: "nagisumi_cli",
+    srcs: [
+        "crates/nagisumi-cli/src/main.rs",
+        "crates/nagisumi-cli/src/lib.rs",
+    ],
+    edition: "2021",
+    rustlibs: [
+        "nagisumi_config",
+        "nagisumi_linux",
+    ],
+}
