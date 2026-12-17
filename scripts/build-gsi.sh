@@ -55,12 +55,25 @@ TARGET="nagisumi_gsi_${ARCH}-${VARIANT}"
 # instead of the OOM killer. builder-setup.sh prints a value.
 JOBS_ARG=""
 if [ -n "${NAGISUMI_JOBS:-}" ]; then JOBS_ARG="-j${NAGISUMI_JOBS}"; fi
+# Shared machines (a homelab hosting services) also cap the build's
+# memory with a systemd scope so the build swaps inside its own
+# budget instead of evicting services' page cache. Example:
+#   NAGISUMI_MEM_MAX=12G NAGISUMI_JOBS=4 scripts/build-gsi.sh --arch a64
+RUN_PREFIX=()
+if [ -n "${NAGISUMI_MEM_MAX:-}" ]; then
+    command -v systemd-run >/dev/null 2>&1 || fail "NAGISUMI_MEM_MAX set but systemd-run not found"
+    RUN_PREFIX=(systemd-run --user --scope --quiet
+        -p "MemoryMax=${NAGISUMI_MEM_MAX}"
+        -p "MemorySwapMax=${NAGISUMI_SWAP_MAX:-48G}"
+        -p "CPUWeight=${NAGISUMI_CPU_WEIGHT:-50}")
+    echo "memory cap: RAM ${NAGISUMI_MEM_MAX}, swap ${NAGISUMI_SWAP_MAX:-48G} (services keep the rest)"
+fi
 echo "building $TARGET ${JOBS_ARG}..."
 # shellcheck disable=SC1091
 source build/envsetup.sh
 lunch "$TARGET"
 # shellcheck disable=SC2086
-m systemimage $JOBS_ARG
+"${RUN_PREFIX[@]}" m systemimage $JOBS_ARG
 
 case "$ARCH" in
     a64) OUT_DIR="out/target/product/generic_arm" ;;
