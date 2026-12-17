@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Baseline CI: validates the repository (Rust, config, product
+# definitions). It does not build AOSP — hosted runners cannot,
+# and scripts/build-gsi.sh says so out loud. Image builds run on
+# a real builder; see docs/DEVICE-BRINGUP.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rustfmt and clippy
+        run: rustup component add rustfmt clippy
+      - name: Format check
+        working-directory: rust
+        run: cargo fmt --all -- --check
+      - name: Clippy (warnings are errors)
+        working-directory: rust
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        working-directory: rust
+        run: cargo test --workspace
+
+  repo-check:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rustfmt and clippy (config validator runs via cargo)
+        run: rustup component add rustfmt clippy
+      - name: scripts/check.py
+        run: python3 scripts/check.py
+      - name: Shell syntax
+        run: bash -n scripts/sync.sh scripts/build-gsi.sh
