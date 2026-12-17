@@ -6,7 +6,11 @@
 //! reports `ota = idle` honestly instead of pretending to check.
 
 use nagisumi_config::{resolve_theme, Config};
-use nagisumid::{config_fingerprint, StateStore};
+use nagisumid::{config_fingerprint, seed_config_if_missing, StateStore};
+
+/// Read-only default config shipped in the image; seeded to
+/// the live `/data` config on first boot.
+const SEED_CONFIG: &str = "/system/etc/nagisumi/nagisumi.toml";
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::thread;
@@ -66,6 +70,11 @@ fn parse_args() -> Result<Args, String> {
 }
 
 fn load_config(path: &PathBuf) -> Result<(Config, String), String> {
+    match seed_config_if_missing(path, std::path::Path::new(SEED_CONFIG)) {
+        Ok(true) => println!("nagisumid: seeded {} from {SEED_CONFIG}", path.display()),
+        Ok(false) => {}
+        Err(e) => eprintln!("nagisumid: cannot seed {}: {e}", path.display()),
+    }
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let cfg = Config::parse_and_validate(&text).map_err(|e| e.to_string())?;

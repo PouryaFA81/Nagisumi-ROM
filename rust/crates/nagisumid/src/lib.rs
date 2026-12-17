@@ -223,6 +223,28 @@ impl StateStore {
     }
 }
 
+/// Seed the live config from the system defaults on first boot.
+///
+/// The image ships `/system/etc/nagisumi/nagisumi.toml` as the
+/// read-only default; the daemon works on the `/data` copy so
+/// user edits survive OTA. When the live config is missing and
+/// a seed exists, copy it (atomically) and report `true`. An
+/// existing live config is never overwritten, and a missing
+/// seed is not an error — the caller reports the unreadable
+/// config as before.
+pub fn seed_config_if_missing(config_path: &Path, seed_path: &Path) -> std::io::Result<bool> {
+    if config_path.exists() {
+        return Ok(false);
+    }
+    let text = match fs::read_to_string(seed_path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    write_atomic(config_path, &text)?;
+    Ok(true)
+}
+
 /// A tiny FNV-1a hash, used only to detect config changes
 /// between daemon polls. Not a security hash — integrity uses
 /// SHA-256 via the platform tool.
@@ -329,6 +351,27 @@ mod tests {
             fs::read_to_string(store.path()).unwrap(),
             "ota = exploding\n"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn seed_config_copies_once_and_never_overwrites() {
+        let dir = std::env::temp_dir().join(format!("nagisumid-seed-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let seed = dir.join("seed.toml");
+        let live = dir.join("data/nagisumi.toml");
+        // No seed -> no copy, no error.
+        assert!(!seed_config_if_missing(&live, &seed).unwrap());
+        assert!(!live.exists());
+        // Seed present -> copied, parent dirs created.
+        fs::write(&seed, "seeded\n").unwrap();
+        assert!(seed_config_if_missing(&live, &seed).unwrap());
+        assert_eq!(fs::read_to_string(&live).unwrap(), "seeded\n");
+        // Existing live config is never overwritten.
+        fs::write(&live, "user edit\n").unwrap();
+        assert!(!seed_config_if_missing(&live, &seed).unwrap());
+        assert_eq!(fs::read_to_string(&live).unwrap(), "user edit\n");
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -5,5 +5,9 @@ service nagisumid /system/bin/nagisumid --config /data/nagisumi/nagisumi.toml --
     group system
     oneshot
 
+on post-fs-data
+    mkdir /data/nagisumi 0770 system system
+    mkdir /data/nagisumi/themes 0770 system system
+
 on boot
     start nagisumid
