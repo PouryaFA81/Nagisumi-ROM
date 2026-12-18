@@ -12,7 +12,19 @@ are never committed.
 Kakehashi has no release APK yet (checked 2026-12-17). This
 script says so and prints build-from-source instructions instead
 of inventing a download URL. Pass --skip-kakehashi to fetch the
-rest while a Kakehashi build is prepared separately.
+rest while a Kakehashi build is prepared separately, or
+--kakehashi-apk PATH to install a locally built, signed
+Kakehashi APK (its SHA-256 is recorded in Kakehashi.apk.sha256
+next to it, so the build notes can cite exactly what shipped).
+
+Where APKs land matters: the AOSP tree reads
+vendor/nagisumi/prebuilt/, which is this repo's
+vendor/nagisumi/prebuilt/ only when this script runs from the
+tree's nagisumi-rom/ checkout. Run from a standalone clone
+with the tree root as the working directory, it writes into
+the tree instead of the clone; --prebuilt-dir overrides both.
+Fetching into the wrong copy succeeds silently and the build
+then fails on missing APKs, so the destination is printed.
 """
 
 import argparse
@@ -25,8 +37,29 @@ import urllib.request
 import zipfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREBUILT_DIR = os.path.join(REPO_ROOT, "vendor", "nagisumi", "prebuilt")
-PINS_PATH = os.path.join(PREBUILT_DIR, "pins.json")
+PINS_PATH = os.path.join(REPO_ROOT, "vendor", "nagisumi", "prebuilt", "pins.json")
+
+
+def resolve_prebuilt_dir(explicit=None):
+    """Decide where fetched APKs go.
+
+    Priority: --prebuilt-dir, then the AOSP tree at the
+    working directory (build/envsetup.sh + vendor/nagisumi),
+    then this repo's own vendor/nagisumi/prebuilt (the tree
+    checkout case: <tree>/nagisumi-rom/scripts/...).
+    """
+    if explicit:
+        return os.path.abspath(explicit)
+    cwd = os.getcwd()
+    tree_prebuilt = os.path.join(cwd, "vendor", "nagisumi", "prebuilt")
+    if os.path.isfile(os.path.join(cwd, "build", "envsetup.sh")) and os.path.isdir(
+        os.path.join(cwd, "vendor", "nagisumi")
+    ):
+        return tree_prebuilt
+    return os.path.join(REPO_ROOT, "vendor", "nagisumi", "prebuilt")
+
+
+PREBUILT_DIR = resolve_prebuilt_dir()
 
 # Catalog app id -> prebuilt file name declared in Android.bp.
 APP_FILES = {
@@ -173,23 +206,77 @@ def fetch_termux(pins, abi, dry_run):
     )
 
 
-def fetch_kakehashi(pins, skip):
+def install_kakehashi_apk(path, dry_run):
+    """Install a locally built Kakehashi APK as the prebuilt.
+
+    The APK must be signed (android_app_import presigned
+    rejects unsigned APKs at build time; fail here instead).
+    Its SHA-256 is recorded next to the installed file so the
+    build notes cite exactly what shipped.
+    """
+    if not os.path.isfile(path):
+        raise FetchError(f"--kakehashi-apk {path} does not exist")
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = zf.namelist()
+    except zipfile.BadZipFile:
+        raise FetchError(f"{path} is not a valid APK (zip) file")
+    signed = any(
+        n.startswith("META-INF/") and n.endswith((".RSA", ".DSA", ".EC"))
+        for n in names
+    ) or "META-INF/MANIFEST.MF" in names and any(
+        n.startswith("META-INF/") and n.endswith(".SF") for n in names
+    )
+    if not signed:
+        raise FetchError(
+            f"{path} looks unsigned (no META-INF signature block). "
+            "Sign it first (apksigner) — the presigned import would "
+            "reject it during the image build."
+        )
+    check_apk_abis("Kakehashi.apk", data)
+    digest = sha256_hex(data)
+    if dry_run:
+        print(f"  ok (dry run) Kakehashi.apk from {path} sha256={digest[:16]}...")
+        return
+    dest = os.path.join(PREBUILT_DIR, "Kakehashi.apk")
+    tmp = dest + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, dest)
+    with open(dest + ".sha256", "w") as f:
+        f.write(f"{digest}  Kakehashi.apk\n")
+    print(f"  ok Kakehashi.apk ({len(data)} bytes, sha256={digest[:16]}..., recorded in Kakehashi.apk.sha256)")
+
+
+def fetch_kakehashi(pins, skip, kakehashi_apk=None, dry_run=False):
     cfg = pins["kakehashi"]
     print("Kakehashi")
+    if kakehashi_apk:
+        install_kakehashi_apk(kakehashi_apk, dry_run)
+        return
+    existing = os.path.join(PREBUILT_DIR, "Kakehashi.apk")
+    if os.path.isfile(existing):
+        with open(existing, "rb") as f:
+            digest = sha256_hex(f.read())
+        print(f"  ok Kakehashi.apk already present (sha256={digest[:16]}...); keeping it")
+        return
     if cfg.get("release"):
         raise FetchError("kakehashi release pin present but fetch is not implemented yet")
     msg = (
         "  no release APK exists for HomeLabGate/kakehashi (checked when pins.json was written).\n"
-        "  Build it from source and place the signed APK at vendor/nagisumi/prebuilt/Kakehashi.apk:\n"
+        "  Build it from source, sign it, and install it with --kakehashi-apk:\n"
         "    git clone https://github.com/HomeLabGate/kakehashi\n"
-        "    cd kakehashi && ./gradlew assembleRelease   # sign with the family key\n"
+        "    cd kakehashi && ./gradlew :app:assembleRelease\n"
+        "    apksigner sign --ks <baseline.keystore> app/build/outputs/apk/release/app-release-unsigned.apk\n"
         "  Then record its SHA-256 in pins.json in the same commit that adds the release."
     )
     if skip:
         print(msg)
         print("  (--skip-kakehashi: continuing without it; the image build will fail until it exists)")
         return
-    raise FetchError(msg + "\n  Re-run with --skip-kakehashi to fetch the other prebuilts.")
+    raise FetchError(msg + "\n  Re-run with --skip-kakehashi to fetch the other prebuilts, or pass --kakehashi-apk.")
 
 
 def main(argv=None):
@@ -199,7 +286,17 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true",
                         help="download and verify, write nothing")
     parser.add_argument("--skip-kakehashi", action="store_true")
+    parser.add_argument("--kakehashi-apk", metavar="PATH",
+                        help="install this signed Kakehashi APK as the prebuilt")
+    parser.add_argument("--prebuilt-dir", metavar="DIR",
+                        help="write APKs here instead of the detected prebuilt dir")
     args = parser.parse_args(argv)
+
+    global PREBUILT_DIR
+    PREBUILT_DIR = resolve_prebuilt_dir(args.prebuilt_dir)
+    print(f"prebuilt dir: {PREBUILT_DIR}")
+    if not args.dry_run:
+        os.makedirs(PREBUILT_DIR, exist_ok=True)
 
     with open(PINS_PATH) as f:
         pins = json.load(f)
@@ -207,7 +304,7 @@ def main(argv=None):
     try:
         fetch_nagisumi(pins, args.abi, args.dry_run)
         fetch_termux(pins, args.abi, args.dry_run)
-        fetch_kakehashi(pins, args.skip_kakehashi)
+        fetch_kakehashi(pins, args.skip_kakehashi, args.kakehashi_apk, args.dry_run)
     except FetchError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
