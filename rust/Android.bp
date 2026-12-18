@@ -10,6 +10,15 @@
 // gets armv7-linux-androideabi binaries from the same sources.
 // No per-arch source changes are needed; the crates use only
 // std and fixed-width types where layout matters.
+//
+// Each binary crate also has a library crate (Cargo links a
+// package's lib.rs into its main.rs automatically; Soong does
+// not). The binaries therefore depend on libnagisumid /
+// libnagisumi_cli rust_library modules whose crate_name matches
+// the `use nagisumid::...` / `use nagisumi_cli::...` imports in
+// main.rs. Listing lib.rs in the binary's srcs instead would
+// not provide that extern crate and the build would fail with
+// an unresolved-crate error.
 
 rust_library {
     name: "nagisumi_config",
@@ -26,13 +35,29 @@ rust_library {
     rustlibs: ["nagisumi_config"],
 }
 
+rust_library {
+    name: "libnagisumid",
+    crate_name: "nagisumid",
+    srcs: ["crates/nagisumid/src/lib.rs"],
+    edition: "2021",
+    rustlibs: ["nagisumi_config"],
+}
+
 rust_binary {
     name: "nagisumid",
     crate_name: "nagisumid",
-    srcs: [
-        "crates/nagisumid/src/main.rs",
-        "crates/nagisumid/src/lib.rs",
+    srcs: ["crates/nagisumid/src/main.rs"],
+    edition: "2021",
+    rustlibs: [
+        "libnagisumid",
+        "nagisumi_config",
     ],
+}
+
+rust_library {
+    name: "libnagisumi_cli",
+    crate_name: "nagisumi_cli",
+    srcs: ["crates/nagisumi-cli/src/lib.rs"],
     edition: "2021",
     rustlibs: ["nagisumi_config"],
 }
@@ -40,12 +65,10 @@ rust_binary {
 rust_binary {
     name: "nagisumi",
     crate_name: "nagisumi_cli",
-    srcs: [
-        "crates/nagisumi-cli/src/main.rs",
-        "crates/nagisumi-cli/src/lib.rs",
-    ],
+    srcs: ["crates/nagisumi-cli/src/main.rs"],
     edition: "2021",
     rustlibs: [
+        "libnagisumi_cli",
         "nagisumi_config",
         "nagisumi_linux",
     ],
