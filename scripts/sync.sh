@@ -16,6 +16,7 @@ set -euo pipefail
 
 BRANCH="${NAGISUMI_AOSP_BRANCH:-android17-qpr2-release}"
 MANIFEST_URL="https://android.googlesource.com/platform/manifest"
+TREBLE=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --for-a01)
@@ -28,10 +29,21 @@ while [ $# -gt 0 ]; do
         --treble)
             # a64 (arm32 + 64-bit binder) needs TrebleDroid's patchset;
             # vanilla AOSP 13 does not produce a bootable a64 GSI for
-            # the A01. TrebleDroid's android-13.0 manifest is the tree
-            # the community A01 builds come from.
-            MANIFEST_URL="https://github.com/TrebleDroid/platform_manifest"
-            BRANCH="${NAGISUMI_AOSP_BRANCH:-android-13.0}"
+            # the A01. TrebleDroid does not publish a full manifest
+            # repo: the tree is AOSP plus TrebleDroid/treble_manifest
+            # (branch android-13.0) cloned into .repo/local_manifests,
+            # then the pinned patchset applied by
+            # scripts/apply-treble-patches.sh. (An earlier revision
+            # pointed repo init at a nonexistent
+            # TrebleDroid/platform_manifest; verified live
+            # 2026-12-18, that repo 404s.)
+            # The AOSP tag matches the patchset's base
+            # (ci-20230905, built on android-13.0.0_r73) so every
+            # patch applies to the tree it was cut from; moving to
+            # a later r-tag means re-validating the patchset first.
+            TREBLE=1
+            MANIFEST_URL="https://android.googlesource.com/platform/manifest"
+            BRANCH="${NAGISUMI_AOSP_BRANCH:-android-13.0.0_r73}"
             shift ;;
         --branch) BRANCH="$2"; shift 2 ;;
         -h|--help) echo "usage: sync.sh [--for-a01] [--treble] [--branch <branch-or-tag>]"; exit 0 ;;
@@ -77,7 +89,28 @@ echo "GitHub access OK."
 echo "repo init: $MANIFEST_URL branch $BRANCH"
 repo init -u "$MANIFEST_URL" -b "$BRANCH" --depth=1 --git-lfs
 
-mkdir -p .repo/local_manifests
+if [ "$TREBLE" = "1" ]; then
+    # TrebleDroid's local manifest is itself a git checkout at
+    # .repo/local_manifests (manifest.xml + replace.xml). Clone
+    # it on first run, fast-forward it on re-runs; our
+    # nagisumi.xml then sits alongside as an extra file, which
+    # repo accepts.
+    if [ -d .repo/local_manifests/.git ]; then
+        echo "updating TrebleDroid local manifest (android-13.0)..."
+        git -C .repo/local_manifests fetch --quiet origin android-13.0
+        git -C .repo/local_manifests checkout --quiet android-13.0
+        git -C .repo/local_manifests reset --hard --quiet origin/android-13.0
+    else
+        echo "cloning TrebleDroid local manifest (android-13.0)..."
+        rm -rf .repo/local_manifests
+        git clone --quiet -b android-13.0 \
+            https://github.com/TrebleDroid/treble_manifest \
+            .repo/local_manifests
+    fi
+    [ -f .repo/local_manifests/manifest.xml ] || fail "TrebleDroid local manifest clone is missing manifest.xml; check network access to github.com/TrebleDroid/treble_manifest"
+else
+    mkdir -p .repo/local_manifests
+fi
 cp "$SCRIPT_DIR/../manifest/nagisumi.xml" .repo/local_manifests/nagisumi.xml
 
 SYNC_JOBS="$(nproc)"
@@ -86,6 +119,9 @@ echo "repo sync: branch $BRANCH, ${SYNC_JOBS} jobs (shallow checkout, roughly 15
 repo sync -c -j"$SYNC_JOBS" --fail-fast --no-tags --no-clone-bundle
 
 echo "Synced. Next, from this tree root:"
+if [ "$TREBLE" = "1" ]; then
+    echo "  nagisumi-rom/scripts/apply-treble-patches.sh   # pinned TrebleDroid patchset, hash-verified"
+fi
 echo "  nagisumi-rom/scripts/fetch-prebuilts.py --abi x86_64   # emulator milestone first"
 echo "  nagisumi-rom/scripts/build-gsi.sh --arch x86_64 --smoke"
 echo "  nagisumi-rom/scripts/build-gsi.sh --arch x86_64"
